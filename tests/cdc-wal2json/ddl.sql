@@ -51,3 +51,12 @@ create table if not exists multi_column_table
 );
 alter table multi_column_table replica identity full;
 commit;
+
+begin;
+-- table with JSONB column to test single quotes in JSON values
+create table if not exists jsonb_test
+(
+   id bigint primary key,
+   data jsonb
+);
+commit;

@@ -1,5 +1,3 @@
-FROM postgres:13-bullseye
+FROM postgres:16-bullseye
 
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends postgresql-13-wal2json \
-    && rm -rf /var/lib/apt/lists/*
+# test_decoding is built-in; no extra packages required for this scenario.
