@@ -195,6 +195,16 @@ end;
 $$ language plpgsql;
 
 
+begin;
+-- table with JSONB column to test single quotes in JSON values
+create table if not exists jsonb_test
+(
+   id bigint primary key,
+   data jsonb
+);
+commit;
+
+
 --
 -- See https://github.com/dimitri/pgcopydb/issues/710
 -- Tables with toast columns may output `unchanged-toast-datum` values

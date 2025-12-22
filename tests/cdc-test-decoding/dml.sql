@@ -122,6 +122,24 @@ begin;
 delete from generated_column_test where id = 2;
 commit;
 
+--
+-- Test JSONB with single quotes in values
+--
+begin;
+insert into jsonb_test(id, data) values
+(1, '{"name": "John''s value", "description": "A test with ''single quotes''"}'),
+(2, '{"nested": {"key": "value''s here"}, "array": ["item''s", "other"]}'),
+(3, '{"simple": "no quotes"}');
+commit;
+
+begin;
+update jsonb_test set data = '{"name": "Updated''s value"}' where id = 1;
+commit;
+
+begin;
+delete from jsonb_test where id = 3;
+commit;
+
 
 --
 -- See https://github.com/dimitri/pgcopydb/issues/710

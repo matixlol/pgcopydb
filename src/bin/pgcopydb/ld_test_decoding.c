@@ -76,6 +76,8 @@ static bool SetColumnNamesAndValues(LogicalMessageTuple *tuple,
 static bool parseNextColumn(TestDecodingColumns *cols,
 							TestDecodingHeader *header);
 
+static char * undouble_single_quotes(const char *src, int len);
+
 static bool listToTuple(LogicalMessageTuple *tuple,
 						TestDecodingColumns *cols,
 						int count);
@@ -835,6 +837,14 @@ parseNextColumn(TestDecodingColumns *cols,
 	{
 		cols->oid = TEXTOID;
 	}
+	else if (streq(typname, "json"))
+	{
+		cols->oid = TEXTOID;
+	}
+	else if (streq(typname, "jsonb"))
+	{
+		cols->oid = TEXTOID;
+	}
 
 	cols->colnameStart = ptr;
 	cols->colnameLen = typA - ptr;
@@ -1029,38 +1039,26 @@ listToTuple(LogicalMessageTuple *tuple, TestDecodingColumns *cols, int count)
 		else if (cur->oid == TEXTOID)
 		{
 			/*
-			 * Internally store the string non-quoted, so that the ld_transform
-			 * module has a chance of preparing the quoted string with C-Style
-			 * escapes correctly.
-			 *
-			 * The test-decoding module escapes the single-quotes the standard
-			 * way by doubling them. Unescape the single-quotes here.
+			 * The output from test_decoding doubles single quotes in text-like
+			 * values. Collapse doubled quotes unconditionally here so that
+			 * downstream uses the literal value.
 			 */
-			valueColumn->isQuoted = false;
-
-			int len = cur->valueLen;
-			valueColumn->val.str = (char *) calloc(len + 1, sizeof(char));
+			valueColumn->val.str =
+				undouble_single_quotes(cur->valueStart, cur->valueLen);
 
 			if (valueColumn->val.str == NULL)
 			{
-				log_error(ALLOCATION_FAILED_ERROR);
+				/* errors have already been logged */
 				return false;
 			}
 
-			/* copy the string contents without the surrounding quotes */
-			for (int pidx = 0, vidx = 0; pidx < cur->valueLen; pidx++)
-			{
-				char *ptr = cur->valueStart + pidx;
-				char *nxt = cur->valueStart + pidx + 1;
+			log_trace("test_decoding column \"%s\": raw \"%.*s\" -> \"%s\"",
+					  attr->attname,
+					  cur->valueLen,
+					  cur->valueStart,
+					  valueColumn->val.str);
 
-				/* unescape the single-quotes */
-				if (*ptr == '\'' && *nxt == '\'')
-				{
-					continue;
-				}
-
-				valueColumn->val.str[vidx++] = *ptr;
-			}
+			valueColumn->isQuoted = false;
 		}
 		else
 		{
@@ -1076,6 +1074,38 @@ listToTuple(LogicalMessageTuple *tuple, TestDecodingColumns *cols, int count)
 	}
 
 	return true;
+}
+
+
+static char *
+undouble_single_quotes(const char *src, int len)
+{
+	char *dst = (char *) calloc(len + 1, sizeof(char));
+
+	if (dst == NULL)
+	{
+		log_error(ALLOCATION_FAILED_ERROR);
+		return NULL;
+	}
+
+	int j = 0;
+
+	for (int i = 0; i < len; i++)
+	{
+		if (src[i] == '\'' && (i + 1) < len && src[i + 1] == '\'')
+		{
+			dst[j++] = '\'';
+			i++;
+		}
+		else
+		{
+			dst[j++] = src[i];
+		}
+	}
+
+	dst[j] = '\0';
+
+	return dst;
 }
 
 

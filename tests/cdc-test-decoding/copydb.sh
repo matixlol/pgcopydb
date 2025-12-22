@@ -85,6 +85,24 @@ pgcopydb stream catchup --resume --endpos "${lsn}" -vv
 # now apply AGAIN the SQL file to the target database, skipping transactions
 pgcopydb stream catchup --resume --endpos "${lsn}" -vv
 
+# Verify JSONB data with single quotes is replicated correctly
+echo "Verifying JSONB data with single quotes..."
+SOURCE_JSONB=$(psql -At -d ${PGCOPYDB_SOURCE_PGURI} -c "SELECT data::text FROM jsonb_test ORDER BY id")
+TARGET_JSONB=$(psql -At -d ${PGCOPYDB_TARGET_PGURI} -c "SELECT data::text FROM jsonb_test ORDER BY id")
+
+echo "Source JSONB data:"
+echo "${SOURCE_JSONB}"
+echo "Target JSONB data:"
+echo "${TARGET_JSONB}"
+
+if [ "${SOURCE_JSONB}" != "${TARGET_JSONB}" ]; then
+    echo "ERROR: JSONB data mismatch between source and target!"
+    echo "Source: ${SOURCE_JSONB}"
+    echo "Target: ${TARGET_JSONB}"
+    exit 1
+fi
+echo "JSONB data verified successfully!"
+
 # test whether transform propertly sets xid for continued transactions.
 pgcopydb stream transform --debug /usr/src/pgcopydb/continued-txn.json /tmp/continued-txn.sql
 
